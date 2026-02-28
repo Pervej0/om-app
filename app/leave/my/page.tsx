@@ -18,7 +18,7 @@ import {
   Statistic,
   Spin,
 } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import leaveService from "@/features/leave/leave.service";
 import { Leave, LeaveStatus, LeaveType } from "@/features/leave/leave.types";
@@ -28,6 +28,7 @@ const { TextArea } = Input;
 
 export default function MyLeavePage() {
   const { user } = useAuth();
+  const isSuperAdmin = user?.role === "superadmin";
   const [leaves, setLeaves] = useState<Leave[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
@@ -132,6 +133,22 @@ export default function MyLeavePage() {
     }
   };
 
+  const handleDelete = async (id: string) => {
+    Modal.confirm({
+      title: "Are you sure you want to delete this leave request?",
+      onOk: async () => {
+        try {
+          await leaveService.delete(id);
+          message.success("Leave request deleted successfully");
+          fetchLeaves();
+        } catch (error) {
+          console.error("Error deleting leave:", error);
+          message.error("Failed to delete leave request");
+        }
+      },
+    });
+  };
+
   const columns = [
     {
       title: "Type",
@@ -169,6 +186,25 @@ export default function MyLeavePage() {
         <Tag color={getStatusColor(status)}>{getStatusLabel(status)}</Tag>
       ),
     },
+    ...(isSuperAdmin
+      ? [
+          {
+            title: "Actions",
+            key: "actions",
+            render: (_: any, record: Leave) => (
+              <Button
+                type="link"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => handleDelete(record._id)}
+                size="small"
+              >
+                Delete
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (

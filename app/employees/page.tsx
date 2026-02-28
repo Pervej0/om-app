@@ -2,8 +2,13 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Input, Select, Button, Table, Tag, Space, message } from "antd";
-import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
+import { Input, Select, Button, Table, Tag, Space, message, Modal } from "antd";
+import {
+  SearchOutlined,
+  PlusOutlined,
+  DeleteOutlined,
+} from "@ant-design/icons";
+import { useAuth } from "@/hooks/useAuth";
 
 const { Option } = Select;
 
@@ -30,6 +35,8 @@ const departments = [
 ];
 
 export default function EmployeesPage() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "superadmin";
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [pagination, setPagination] = useState({
@@ -112,6 +119,35 @@ export default function EmployeesPage() {
     );
   };
 
+  const handleDelete = async (id: string) => {
+    Modal.confirm({
+      title: "Are you sure you want to delete this employee?",
+      onOk: async () => {
+        try {
+          const response = await fetch(`/api/employees/${id}`, {
+            method: "DELETE",
+          });
+          const data = await response.json();
+          if (data.success) {
+            message.success("Employee deleted successfully");
+            fetchEmployees(
+              pagination.current,
+              pagination.pageSize,
+              searchText,
+              departmentFilter,
+              statusFilter,
+            );
+          } else {
+            message.error(data.message || "Failed to delete employee");
+          }
+        } catch (error) {
+          console.error("Error deleting employee:", error);
+          message.error("Failed to delete employee");
+        }
+      },
+    });
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case "active":
@@ -173,9 +209,21 @@ export default function EmployeesPage() {
       title: "Actions",
       key: "actions",
       render: (_: any, record: Employee) => (
-        <Link href={`/employees/${record.id}`}>
-          <Button type="link">View</Button>
-        </Link>
+        <Space>
+          <Link href={`/employees/${record.id}`}>
+            <Button type="link">View</Button>
+          </Link>
+          {isSuperAdmin && (
+            <Button
+              type="link"
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => handleDelete(record.id)}
+            >
+              Delete
+            </Button>
+          )}
+        </Space>
       ),
     },
   ];

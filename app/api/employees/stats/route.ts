@@ -8,28 +8,39 @@ export async function GET() {
 
     // Try employees collection first, fallback to users collection
     let collection;
+    let collectionName = "users";
     try {
-      collection = db.collection("employees");
+      collection = db.collection("users");
       await collection.countDocuments();
     } catch {
       collection = db.collection("users");
+      collectionName = "users";
     }
 
     const totalEmployees = await collection.countDocuments();
 
-    // For users collection, count by role
+    // Count by status - handle both possible status values
     let activeEmployees = 0;
     let inactiveEmployees = 0;
     let onLeaveEmployees = 0;
 
     try {
-      activeEmployees = await collection.countDocuments({ status: "active" });
-      inactiveEmployees = await collection.countDocuments({
-        status: "inactive",
+      // Try with "active", "inactive", "on_leave" (from leave types)
+      activeEmployees = await collection.countDocuments({
+        $or: [{ status: "active" }, { status: "Active" }],
       });
-      onLeaveEmployees = await collection.countDocuments({ status: "onLeave" });
-    } catch {
-      // If status field doesn't exist, assume all are active
+      inactiveEmployees = await collection.countDocuments({
+        $or: [{ status: "inactive" }, { status: "Inactive" }],
+      });
+      onLeaveEmployees = await collection.countDocuments({
+        $or: [
+          { status: "on_leave" },
+          { status: "onLeave" },
+          { status: "On Leave" },
+        ],
+      });
+    } catch (e) {
+      // If status field doesn't exist or query fails, assume all are active
       activeEmployees = totalEmployees;
     }
 

@@ -24,8 +24,11 @@ import {
 import dayjs from "dayjs";
 import leaveService from "@/features/leave/leave.service";
 import { Leave, LeaveStatus, LeaveType } from "@/features/leave/leave.types";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function LeaveRequestsPage() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "superadmin";
   const [leaves, setLeaves] = useState<Leave[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewModalVisible, setViewModalVisible] = useState(false);
@@ -219,15 +222,17 @@ export default function LeaveRequestsPage() {
             </>
           )}
 
-          <Button
-            type="link"
-            danger
-            icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record._id)}
-            size="small"
-          >
-            Delete
-          </Button>
+          {isSuperAdmin && (
+            <Button
+              type="link"
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => handleDelete(record._id)}
+              size="small"
+            >
+              Delete
+            </Button>
+          )}
         </Space>
       ),
     },
