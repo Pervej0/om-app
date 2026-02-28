@@ -1,37 +1,103 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
+"use client";
 
-interface EmployeeDetailPageProps {
-  params: {
-    id: string;
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { Card, Descriptions, Avatar, Tag, Button, Spin, message } from "antd";
+import {
+  UserOutlined,
+  ArrowLeftOutlined,
+  EditOutlined,
+} from "@ant-design/icons";
+
+interface Employee {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  department: string;
+  position: string;
+  startDate: string;
+  salary: number;
+  status: string;
+  address: string;
+  emergencyContact: {
+    name: string;
+    phone: string;
+    relationship: string;
   };
 }
 
-export default function EmployeeDetailPage({
-  params,
-}: EmployeeDetailPageProps) {
-  // In a real app, fetch employee by ID from API
-  const employee = {
-    id: params.id,
-    firstName: "John",
-    lastName: "Doe",
-    email: "john@example.com",
-    phone: "+1 234 567 8900",
-    department: "Engineering",
-    position: "Senior Developer",
-    startDate: "2022-01-15",
-    salary: 85000,
-    status: "active",
-    address: "123 Main St, New York, NY 10001",
-    emergencyContact: {
-      name: "Jane Doe",
-      phone: "+1 234 567 8901",
-      relationship: "Spouse",
-    },
+export default function EmployeeDetailPage() {
+  const params = useParams();
+  const [employee, setEmployee] = useState<Employee | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (params.id) {
+      fetchEmployee();
+    }
+  }, [params.id]);
+
+  const fetchEmployee = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`/api/employees/${params.id}`);
+      const data = await response.json();
+
+      if (data.success) {
+        setEmployee(data.data);
+      } else {
+        message.error(data.message || "Failed to fetch employee");
+      }
+    } catch (error) {
+      console.error("Error fetching employee:", error);
+      message.error("Failed to fetch employee");
+    } finally {
+      setLoading(false);
+    }
   };
 
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "active":
+        return "success";
+      case "onLeave":
+        return "warning";
+      case "inactive":
+        return "default";
+      default:
+        return "default";
+    }
+  };
+
+  if (loading) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          minHeight: "400px",
+        }}
+      >
+        <Spin size="large" />
+      </div>
+    );
+  }
+
   if (!employee) {
-    notFound();
+    return (
+      <div>
+        <Link href="/employees">
+          <Button icon={<ArrowLeftOutlined />}>Back to Employees</Button>
+        </Link>
+        <div style={{ textAlign: "center", marginTop: "100px" }}>
+          <p>Employee not found</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -41,130 +107,78 @@ export default function EmployeeDetailPage({
           href="/employees"
           className="text-blue-600 hover:text-blue-900 flex items-center"
         >
-          <svg
-            className="w-4 h-4 mr-1"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
+          <ArrowLeftOutlined style={{ marginRight: 8 }} />
           Back to Employees
         </Link>
       </div>
 
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex items-center">
-            <div className="h-20 w-20 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-2xl font-semibold">
-              {employee.firstName[0]}
-              {employee.lastName[0]}
-            </div>
-            <div className="ml-6">
-              <h1 className="text-2xl font-bold text-gray-900">
-                {employee.firstName} {employee.lastName}
-              </h1>
-              <p className="text-gray-600">{employee.position}</p>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 mt-2">
-                {employee.status}
-              </span>
-            </div>
+      <Card>
+        <div
+          style={{ display: "flex", alignItems: "center", marginBottom: 24 }}
+        >
+          <Avatar
+            size={80}
+            style={{ backgroundColor: "#1890ff" }}
+            icon={<UserOutlined />}
+          >
+            {employee.firstName?.charAt(0)}
+            {employee.lastName?.charAt(0)}
+          </Avatar>
+          <div style={{ marginLeft: 24 }}>
+            <h1 style={{ fontSize: 24, fontWeight: "bold", margin: 0 }}>
+              {employee.firstName} {employee.lastName}
+            </h1>
+            <p style={{ color: "#666", margin: "4px 0" }}>
+              {employee.position}
+            </p>
+            <Tag color={getStatusColor(employee.status)}>
+              {employee.status?.charAt(0).toUpperCase() +
+                employee.status?.slice(1)}
+            </Tag>
           </div>
         </div>
 
-        <div className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">
-                Personal Information
-              </h2>
-              <dl className="space-y-4">
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Email</dt>
-                  <dd className="text-sm text-gray-900">{employee.email}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Phone</dt>
-                  <dd className="text-sm text-gray-900">{employee.phone}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Address</dt>
-                  <dd className="text-sm text-gray-900">{employee.address}</dd>
-                </div>
-              </dl>
-            </div>
+        <Descriptions bordered column={{ xs: 1, sm: 2, md: 2 }}>
+          <Descriptions.Item label="Email" span={1}>
+            {employee.email || "-"}
+          </Descriptions.Item>
+          <Descriptions.Item label="Phone" span={1}>
+            {employee.phone || "-"}
+          </Descriptions.Item>
+          <Descriptions.Item label="Department" span={1}>
+            {employee.department || "-"}
+          </Descriptions.Item>
+          <Descriptions.Item label="Position" span={1}>
+            {employee.position || "-"}
+          </Descriptions.Item>
+          <Descriptions.Item label="Start Date" span={1}>
+            {employee.startDate
+              ? new Date(employee.startDate).toLocaleDateString()
+              : "-"}
+          </Descriptions.Item>
+          <Descriptions.Item label="Salary" span={1}>
+            {employee.salary ? `$${employee.salary.toLocaleString()}` : "-"}
+          </Descriptions.Item>
+          <Descriptions.Item label="Address" span={2}>
+            {employee.address || "-"}
+          </Descriptions.Item>
+        </Descriptions>
 
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">
-                Work Information
-              </h2>
-              <dl className="space-y-4">
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">
-                    Department
-                  </dt>
-                  <dd className="text-sm text-gray-900">
-                    {employee.department}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">
-                    Position
-                  </dt>
-                  <dd className="text-sm text-gray-900">{employee.position}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">
-                    Start Date
-                  </dt>
-                  <dd className="text-sm text-gray-900">
-                    {employee.startDate}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Salary</dt>
-                  <dd className="text-sm text-gray-900">
-                    ${employee.salary.toLocaleString()}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">
-                Emergency Contact
-              </h2>
-              <dl className="space-y-4">
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Name</dt>
-                  <dd className="text-sm text-gray-900">
-                    {employee.emergencyContact?.name}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Phone</dt>
-                  <dd className="text-sm text-gray-900">
-                    {employee.emergencyContact?.phone}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">
-                    Relationship
-                  </dt>
-                  <dd className="text-sm text-gray-900">
-                    {employee.emergencyContact?.relationship}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </div>
+        <div style={{ marginTop: 24 }}>
+          <h3 style={{ marginBottom: 16 }}>Emergency Contact</h3>
+          <Descriptions bordered column={{ xs: 1, sm: 2, md: 3 }}>
+            <Descriptions.Item label="Name" span={1}>
+              {employee.emergencyContact?.name || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="Phone" span={1}>
+              {employee.emergencyContact?.phone || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="Relationship" span={1}>
+              {employee.emergencyContact?.relationship || "-"}
+            </Descriptions.Item>
+          </Descriptions>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

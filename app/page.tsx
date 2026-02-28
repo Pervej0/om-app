@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, Row, Col, Statistic, List, Avatar, Spin } from "antd";
+import { Card, Row, Col, Statistic, List, Avatar, Spin, Tag } from "antd";
 import {
   TeamOutlined,
   CheckCircleOutlined,
@@ -9,6 +9,7 @@ import {
   CloseCircleOutlined,
 } from "@ant-design/icons";
 import employeeService from "@/features/employee/employee.service";
+import { Employee } from "@/features/employee/employee.types";
 
 interface EmployeeStats {
   totalEmployees: number;
@@ -19,16 +20,20 @@ interface EmployeeStats {
 
 export default function HomePage() {
   const [stats, setStats] = useState<EmployeeStats | null>(null);
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchStats = async () => {
+    const fetchData = async () => {
       try {
-        const data = await employeeService.getStats();
-        setStats(data);
+        const [statsData, employeesData] = await Promise.all([
+          employeeService.getStats(),
+          employeeService.getAll({}, 1, 5),
+        ]);
+        setStats(statsData);
+        setEmployees(employeesData.data);
       } catch (error) {
-        console.error("Error fetching stats:", error);
-        // Use default values if API fails
+        console.error("Error fetching data:", error);
         setStats({
           totalEmployees: 0,
           activeEmployees: 0,
@@ -40,7 +45,7 @@ export default function HomePage() {
       }
     };
 
-    fetchStats();
+    fetchData();
   }, []);
 
   const statCards = [
@@ -66,32 +71,35 @@ export default function HomePage() {
     },
   ];
 
-  const recentActivity = [
-    {
-      name: "John Doe",
-      action: "checked in",
-      time: "Today at 9:00 AM",
-      initials: "JD",
-    },
-    {
-      name: "Sarah Martin",
-      action: "checked in",
-      time: "Today at 8:55 AM",
-      initials: "SM",
-    },
-    {
-      name: "Alice Kim",
-      action: "requested leave",
-      time: "Yesterday",
-      initials: "AK",
-    },
-    {
-      name: "Mike Johnson",
-      action: "checked in",
-      time: "Today at 9:15 AM",
-      initials: "MJ",
-    },
-  ];
+  const getInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "active":
+        return "green";
+      case "inactive":
+        return "red";
+      case "on_leave":
+        return "orange";
+      default:
+        return "default";
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "active":
+        return "Active";
+      case "inactive":
+        return "Inactive";
+      case "on_leave":
+        return "On Leave";
+      default:
+        return status;
+    }
+  };
 
   if (loading) {
     return (
@@ -137,20 +145,30 @@ export default function HomePage() {
         ))}
       </Row>
 
-      <Card title="Recent Activity" style={{ marginTop: 24 }}>
+      <Card title="Recent Employees" style={{ marginTop: 24 }}>
         <List
           itemLayout="horizontal"
-          dataSource={recentActivity}
+          dataSource={employees}
           renderItem={(item) => (
             <List.Item>
               <List.Item.Meta
                 avatar={
                   <Avatar style={{ backgroundColor: "#1890ff" }}>
-                    {item.initials}
+                    {getInitials(item.firstName, item.lastName)}
                   </Avatar>
                 }
-                title={item.name}
-                description={`${item.action} - ${item.time}`}
+                title={
+                  <span>
+                    {item.firstName} {item.lastName}
+                    <Tag
+                      color={getStatusColor(item.status)}
+                      style={{ marginLeft: 8 }}
+                    >
+                      {getStatusLabel(item.status)}
+                    </Tag>
+                  </span>
+                }
+                description={`${item.position} - ${item.department}`}
               />
             </List.Item>
           )}

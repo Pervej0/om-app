@@ -13,9 +13,9 @@ export async function GET(
 
     // Try employees collection first, fallback to users collection
     let collection;
-    let collectionName = "employees";
+    let collectionName = "users";
     try {
-      collection = db.collection("employees");
+      collection = db.collection("users");
       await collection.countDocuments();
     } catch {
       collection = db.collection("users");
