@@ -33,10 +33,16 @@ const menuItemsBase = [
     roles: ["superadmin", "admin", "employee"],
   },
   {
-    label: "Leave Requests",
+    label: "Leave",
     href: "/leave",
     icon: <FileTextOutlined />,
     roles: ["superadmin", "admin", "employee"],
+  },
+  {
+    label: "Leave Management",
+    href: "/leave/requests",
+    icon: <CalendarOutlined />,
+    roles: ["superadmin"],
   },
   {
     label: "Settings",
@@ -51,11 +57,11 @@ export default function Sidebar() {
   const { user } = useAuth();
 
   const userRole = user?.role || "employee";
-
   // Filter menu items based on role
-  const filteredItems = menuItemsBase.filter((item) =>
-    item.roles.includes(userRole as string),
-  );
+  const filteredItems = menuItemsBase.filter((item) => {
+    const role = (user?.role || "employee").toLowerCase();
+    return item.roles.map((r) => r.toLowerCase()).includes(role);
+  });
 
   const getInitials = (name: string) => {
     return name

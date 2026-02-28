@@ -49,6 +49,12 @@ export default function DashboardLayout({
       label: "Leave",
     },
     {
+      key: "/leave/requests",
+      icon: <CalendarOutlined />,
+      label: "Leave Requests",
+    },
+
+    {
       key: "/settings",
       icon: <SettingOutlined />,
       label: "Settings",
