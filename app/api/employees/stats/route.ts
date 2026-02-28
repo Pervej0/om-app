@@ -4,19 +4,34 @@ import clientPromise from "@/lib/mongodb";
 export async function GET() {
   try {
     const client = await clientPromise;
-    const db = client.db("office_management");
-    const employeesCollection = db.collection("employees");
+    const db = client.db(process.env.MONGODB_DB || "omdb");
 
-    const totalEmployees = await employeesCollection.countDocuments();
-    const activeEmployees = await employeesCollection.countDocuments({
-      status: "active",
-    });
-    const inactiveEmployees = await employeesCollection.countDocuments({
-      status: "inactive",
-    });
-    const onLeaveEmployees = await employeesCollection.countDocuments({
-      status: "onLeave",
-    });
+    // Try employees collection first, fallback to users collection
+    let collection;
+    try {
+      collection = db.collection("employees");
+      await collection.countDocuments();
+    } catch {
+      collection = db.collection("users");
+    }
+
+    const totalEmployees = await collection.countDocuments();
+
+    // For users collection, count by role
+    let activeEmployees = 0;
+    let inactiveEmployees = 0;
+    let onLeaveEmployees = 0;
+
+    try {
+      activeEmployees = await collection.countDocuments({ status: "active" });
+      inactiveEmployees = await collection.countDocuments({
+        status: "inactive",
+      });
+      onLeaveEmployees = await collection.countDocuments({ status: "onLeave" });
+    } catch {
+      // If status field doesn't exist, assume all are active
+      activeEmployees = totalEmployees;
+    }
 
     return NextResponse.json({
       success: true,

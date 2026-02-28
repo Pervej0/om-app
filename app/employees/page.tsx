@@ -59,7 +59,7 @@ export default function EmployeesPage() {
 
       const response = await fetch(`/api/employees?${params.toString()}`);
       const data = await response.json();
-
+      console.log(data, "pp");
       if (data.success) {
         setEmployees(data.data);
         setPagination({
@@ -128,18 +128,18 @@ export default function EmployeesPage() {
   const columns = [
     {
       title: "Name",
-      dataIndex: "firstName",
       key: "name",
-      render: (_: any, record: Employee) => (
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-semibold">
-            {record.firstName.charAt(0)}
+      render: (_, record: any) => (
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 flex items-center justify-center rounded-full bg-blue-100 text-blue-600 font-semibold">
+            {record.firstName?.charAt(0)}
             {record.lastName?.charAt(0)}
           </div>
-          <div>
-            <div className="font-medium text-gray-900">
+          <div className="flex flex-col">
+            <span className="text-gray-800 font-medium">
               {record.firstName} {record.lastName}
-            </div>
+            </span>
+            <span className="text-xs text-gray-400">Full Name</span>
           </div>
         </div>
       ),
@@ -156,8 +156,8 @@ export default function EmployeesPage() {
     },
     {
       title: "Position",
-      dataIndex: "position",
-      key: "position",
+      dataIndex: "role",
+      key: "role",
     },
     {
       title: "Status",

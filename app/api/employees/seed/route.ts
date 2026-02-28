@@ -143,7 +143,7 @@ const sampleEmployees = [
 export async function POST() {
   try {
     const client = await clientPromise;
-    const db = client.db("office_management");
+    const db = client.db(process.env.MONGODB_DB || "omdb");
     const employeesCollection = db.collection("employees");
 
     // Check if we already have employees
@@ -182,7 +182,7 @@ export async function POST() {
 export async function DELETE() {
   try {
     const client = await clientPromise;
-    const db = client.db("office_management");
+    const db = client.db(process.env.MONGODB_DB || "omdb");
     const employeesCollection = db.collection("employees");
 
     const result = await employeesCollection.deleteMany({});

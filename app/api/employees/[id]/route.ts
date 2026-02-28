@@ -9,49 +9,85 @@ export async function GET(
   try {
     const { id } = await params;
     const client = await clientPromise;
-    const db = client.db("office_management");
-    const employeesCollection = db.collection("employees");
+    const db = client.db(process.env.MONGODB_DB || "omdb");
 
-    let employee;
+    // Try employees collection first, fallback to users collection
+    let collection;
+    let collectionName = "employees";
     try {
-      employee = await employeesCollection.findOne({ _id: new ObjectId(id) });
+      collection = db.collection("employees");
+      await collection.countDocuments();
     } catch {
-      // If id is not a valid ObjectId, try to find by string id
-      employee = await employeesCollection.findOne({ id });
+      collection = db.collection("users");
+      collectionName = "users";
     }
 
-    if (!employee) {
+    let user;
+    try {
+      user = await collection.findOne({ _id: new ObjectId(id) });
+    } catch {
+      // If id is not a valid ObjectId, try to find by string id
+      user = await collection.findOne({ id });
+    }
+
+    if (!user) {
       return NextResponse.json(
         { success: false, message: "Employee not found" },
         { status: 404 },
       );
     }
 
+    let transformedEmployee;
+    if (collectionName === "users") {
+      transformedEmployee = {
+        id: user._id.toString(),
+        firstName: user.name?.split(" ")[0] || "",
+        lastName: user.name?.split(" ").slice(1).join(" ") || "",
+        email: user.email || "",
+        phone: user.phone || "",
+        department: user.department || "General",
+        position: user.position || user.role || "Employee",
+        startDate: user.createdAt ? new Date(user.createdAt).toISOString() : "",
+        salary: user.salary || 0,
+        status: user.status || "active",
+        avatar: user.avatar,
+        address: user.address,
+        emergencyContact: user.emergencyContact,
+        role: user.role,
+        createdAt: user.createdAt
+          ? new Date(user.createdAt).toISOString()
+          : new Date().toISOString(),
+        updatedAt: user.updatedAt
+          ? new Date(user.updatedAt).toISOString()
+          : new Date().toISOString(),
+      };
+    } else {
+      transformedEmployee = {
+        id: user._id.toString(),
+        firstName: user.firstName || "",
+        lastName: user.lastName || "",
+        email: user.email || "",
+        phone: user.phone || "",
+        department: user.department || "",
+        position: user.position || "",
+        startDate: user.startDate ? new Date(user.startDate).toISOString() : "",
+        salary: user.salary || 0,
+        status: user.status || "active",
+        avatar: user.avatar,
+        address: user.address,
+        emergencyContact: user.emergencyContact,
+        createdAt: user.createdAt
+          ? new Date(user.createdAt).toISOString()
+          : new Date().toISOString(),
+        updatedAt: user.updatedAt
+          ? new Date(user.updatedAt).toISOString()
+          : new Date().toISOString(),
+      };
+    }
+
     return NextResponse.json({
       success: true,
-      data: {
-        id: employee._id.toString(),
-        firstName: employee.firstName || "",
-        lastName: employee.lastName || "",
-        email: employee.email || "",
-        phone: employee.phone || "",
-        department: employee.department || "",
-        position: employee.position || "",
-        startDate: employee.startDate
-          ? new Date(employee.startDate).toISOString()
-          : "",
-        salary: employee.salary || 0,
-        status: employee.status || "active",
-        avatar: employee.avatar,
-        address: employee.address,
-        emergencyContact: employee.emergencyContact,
-        createdAt: employee.createdAt
-          ? new Date(employee.createdAt).toISOString()
-          : new Date().toISOString(),
-        updatedAt: employee.updatedAt
-          ? new Date(employee.updatedAt).toISOString()
-          : new Date().toISOString(),
-      },
+      data: transformedEmployee,
     });
   } catch (error) {
     console.error("Error fetching employee:", error);
@@ -70,8 +106,16 @@ export async function PATCH(
     const { id } = await params;
     const body = await request.json();
     const client = await clientPromise;
-    const db = client.db("office_management");
-    const employeesCollection = db.collection("employees");
+    const db = client.db(process.env.MONGODB_DB || "omdb");
+
+    // Try employees collection first, fallback to users collection
+    let collection;
+    try {
+      collection = db.collection("employees");
+      await collection.countDocuments();
+    } catch {
+      collection = db.collection("users");
+    }
 
     const updateData = {
       ...body,
@@ -80,13 +124,13 @@ export async function PATCH(
 
     let result;
     try {
-      result = await employeesCollection.findOneAndUpdate(
+      result = await collection.findOneAndUpdate(
         { _id: new ObjectId(id) },
         { $set: updateData },
         { returnDocument: "after" },
       );
     } catch {
-      result = await employeesCollection.findOneAndUpdate(
+      result = await collection.findOneAndUpdate(
         { id },
         { $set: updateData },
         { returnDocument: "after" },
@@ -123,14 +167,22 @@ export async function DELETE(
   try {
     const { id } = await params;
     const client = await clientPromise;
-    const db = client.db("office_management");
-    const employeesCollection = db.collection("employees");
+    const db = client.db(process.env.MONGODB_DB || "omdb");
+
+    // Try employees collection first, fallback to users collection
+    let collection;
+    try {
+      collection = db.collection("employees");
+      await collection.countDocuments();
+    } catch {
+      collection = db.collection("users");
+    }
 
     let result;
     try {
-      result = await employeesCollection.deleteOne({ _id: new ObjectId(id) });
+      result = await collection.deleteOne({ _id: new ObjectId(id) });
     } catch {
-      result = await employeesCollection.deleteOne({ id });
+      result = await collection.deleteOne({ id });
     }
 
     if (result.deletedCount === 0) {

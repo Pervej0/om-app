@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
-import { ObjectId } from "mongodb";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,19 +11,36 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get("limit") || "10");
 
     const client = await clientPromise;
-    const db = client.db("omdb");
-    const employeesCollection = db.collection("users");
+    const db = client.db(process.env.MONGODB_DB || "omdb");
+
+    // Try employees collection first, fallback to users collection
+    let collection = db.collection("users");
+    let collectionName = "users";
+
+    try {
+      await collection.countDocuments();
+    } catch {
+      collection = db.collection("users");
+      collectionName = "users";
+    }
 
     // Build query
-    const query: any = {};
+    const query: Record<string, any> = {};
 
     if (search) {
-      query.$or = [
-        { firstName: { $regex: search, $options: "i" } },
-        { lastName: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { position: { $regex: search, $options: "i" } },
-      ];
+      if (collectionName === "users") {
+        query.$or = [
+          { name: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } },
+        ];
+      } else {
+        query.$or = [
+          { firstName: { $regex: search, $options: "i" } },
+          { lastName: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } },
+          { position: { $regex: search, $options: "i" } },
+        ];
+      }
     }
 
     if (department) {
@@ -36,37 +52,63 @@ export async function GET(request: NextRequest) {
     }
 
     // Get total count
-    const total = await employeesCollection.countDocuments(query);
+    const total = await collection.countDocuments(query);
 
     // Get paginated results
-    const employees = await employeesCollection
+    const users = await collection
       .find(query)
       .skip((page - 1) * limit)
       .limit(limit)
       .toArray();
 
-    // Transform MongoDB documents to match Employee type
-    const transformedEmployees = employees.map((emp: any) => ({
-      id: emp._id.toString(),
-      firstName: emp.firstName || "",
-      lastName: emp.lastName || "",
-      email: emp.email || "",
-      phone: emp.phone || "",
-      department: emp.department || "",
-      position: emp.position || "",
-      startDate: emp.startDate ? new Date(emp.startDate).toISOString() : "",
-      salary: emp.salary || 0,
-      status: emp.status || "active",
-      avatar: emp.avatar,
-      address: emp.address,
-      emergencyContact: emp.emergencyContact,
-      createdAt: emp.createdAt
-        ? new Date(emp.createdAt).toISOString()
-        : new Date().toISOString(),
-      updatedAt: emp.updatedAt
-        ? new Date(emp.updatedAt).toISOString()
-        : new Date().toISOString(),
-    }));
+    // Transform based on collection type
+    let transformedEmployees;
+    if (collectionName === "users") {
+      transformedEmployees = users.map((user: any) => ({
+        id: user._id.toString(),
+        firstName: user.name?.split(" ")[0] || "",
+        lastName: user.name?.split(" ").slice(1).join(" ") || "",
+        email: user.email || "",
+        phone: user.phone || "",
+        department: user.department || "General",
+        position: user.position || user.role || "Employee",
+        startDate: user.createdAt ? new Date(user.createdAt).toISOString() : "",
+        salary: user.salary || 0,
+        status: user.status || "active",
+        avatar: user.avatar,
+        address: user.address,
+        emergencyContact: user.emergencyContact,
+        role: user.role,
+        createdAt: user.createdAt
+          ? new Date(user.createdAt).toISOString()
+          : new Date().toISOString(),
+        updatedAt: user.updatedAt
+          ? new Date(user.updatedAt).toISOString()
+          : new Date().toISOString(),
+      }));
+    } else {
+      transformedEmployees = users.map((emp: any) => ({
+        id: emp._id.toString(),
+        firstName: emp.firstName || "",
+        lastName: emp.lastName || "",
+        email: emp.email || "",
+        phone: emp.phone || "",
+        department: emp.department || "",
+        position: emp.position || "",
+        startDate: emp.startDate ? new Date(emp.startDate).toISOString() : "",
+        salary: emp.salary || 0,
+        status: emp.status || "active",
+        avatar: emp.avatar,
+        address: emp.address,
+        emergencyContact: emp.emergencyContact,
+        createdAt: emp.createdAt
+          ? new Date(emp.createdAt).toISOString()
+          : new Date().toISOString(),
+        updatedAt: emp.updatedAt
+          ? new Date(emp.updatedAt).toISOString()
+          : new Date().toISOString(),
+      }));
+    }
 
     return NextResponse.json({
       success: true,
@@ -89,7 +131,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const client = await clientPromise;
-    const db = client.db("office_management");
+    const db = client.db(process.env.MONGODB_DB || "omdb");
     const employeesCollection = db.collection("employees");
 
     // Check if email already exists
