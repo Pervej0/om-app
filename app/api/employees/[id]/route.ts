@@ -23,11 +23,18 @@ export async function GET(
     }
 
     let user;
-    try {
-      user = await collection.findOne({ _id: new ObjectId(id) });
-    } catch {
-      // If id is not a valid ObjectId, try to find by string id
-      user = await collection.findOne({ id });
+
+    // First try: Find by _id as string (for users where id is stored as string)
+    user = await collection.findOne({ _id: id as any });
+
+    // Second try: If not found, try to convert to ObjectId
+    if (!user) {
+      try {
+        user = await collection.findOne({ _id: new ObjectId(id) });
+      } catch (e) {
+        // If ObjectId conversion fails, try finding by other fields
+        user = await collection.findOne({ email: id });
+      }
     }
 
     if (!user) {
@@ -37,57 +44,28 @@ export async function GET(
       );
     }
 
-    let transformedEmployee;
+    // Remove MongoDB internal fields and return all existing fields
+    const { _id, ...userData } = user;
+
+    // Transform for users collection to add firstName/lastName
+    let transformedUser;
     if (collectionName === "users") {
-      transformedEmployee = {
-        id: user._id.toString(),
-        firstName: user.name?.split(" ")[0] || "",
-        lastName: user.name?.split(" ").slice(1).join(" ") || "",
-        email: user.email || "",
-        phone: user.phone || "",
-        department: user.department || "General",
-        position: user.position || user.role || "Employee",
-        startDate: user.createdAt ? new Date(user.createdAt).toISOString() : "",
-        salary: user.salary || 0,
-        status: user.status || "active",
-        avatar: user.avatar,
-        address: user.address,
-        emergencyContact: user.emergencyContact,
-        role: user.role,
-        createdAt: user.createdAt
-          ? new Date(user.createdAt).toISOString()
-          : new Date().toISOString(),
-        updatedAt: user.updatedAt
-          ? new Date(user.updatedAt).toISOString()
-          : new Date().toISOString(),
+      transformedUser = {
+        id: _id.toString(),
+        firstName: userData.name?.split(" ")[0] || "",
+        lastName: userData.name?.split(" ").slice(1).join(" ") || "",
+        ...userData, // Include all existing fields from the user document
       };
     } else {
-      transformedEmployee = {
-        id: user._id.toString(),
-        firstName: user.firstName || "",
-        lastName: user.lastName || "",
-        email: user.email || "",
-        phone: user.phone || "",
-        department: user.department || "",
-        position: user.position || "",
-        startDate: user.startDate ? new Date(user.startDate).toISOString() : "",
-        salary: user.salary || 0,
-        status: user.status || "active",
-        avatar: user.avatar,
-        address: user.address,
-        emergencyContact: user.emergencyContact,
-        createdAt: user.createdAt
-          ? new Date(user.createdAt).toISOString()
-          : new Date().toISOString(),
-        updatedAt: user.updatedAt
-          ? new Date(user.updatedAt).toISOString()
-          : new Date().toISOString(),
+      transformedUser = {
+        id: _id.toString(),
+        ...userData,
       };
     }
 
     return NextResponse.json({
       success: true,
-      data: transformedEmployee,
+      data: transformedUser,
     });
   } catch (error) {
     console.error("Error fetching employee:", error);
@@ -110,30 +88,76 @@ export async function PATCH(
 
     // Try employees collection first, fallback to users collection
     let collection;
+    let collectionName = "employees";
     try {
       collection = db.collection("employees");
       await collection.countDocuments();
     } catch {
       collection = db.collection("users");
+      collectionName = "users";
     }
 
-    const updateData = {
-      ...body,
+    // Find the user first to get the existing document
+    let existingUser;
+    try {
+      existingUser = await collection.findOne({ _id: id as any });
+    } catch (e) {
+      try {
+        existingUser = await collection.findOne({ _id: new ObjectId(id) });
+      } catch (e2) {
+        existingUser = await collection.findOne({ email: id });
+      }
+    }
+
+    if (!existingUser) {
+      return NextResponse.json(
+        { success: false, message: "Employee not found" },
+        { status: 404 },
+      );
+    }
+
+    // Build update object - only include fields that are provided
+    const updateData: Record<string, any> = {
       updatedAt: new Date(),
     };
 
+    // Handle name splitting for users collection
+    if (body.firstName !== undefined || body.lastName !== undefined) {
+      if (collectionName === "users") {
+        const firstName =
+          body.firstName ?? existingUser.name?.split(" ")[0] ?? "";
+        const lastName =
+          body.lastName ??
+          existingUser.name?.split(" ").slice(1).join(" ") ??
+          "";
+        updateData.name = `${firstName} ${lastName}`.trim();
+      }
+    }
+
+    // Add other fields to update
+    if (body.email !== undefined) updateData.email = body.email;
+    if (body.phone !== undefined) updateData.phone = body.phone;
+    if (body.department !== undefined) updateData.department = body.department;
+    if (body.position !== undefined) updateData.position = body.position;
+    if (body.startDate !== undefined) updateData.startDate = body.startDate;
+    if (body.salary !== undefined) updateData.salary = body.salary;
+    if (body.status !== undefined) updateData.status = body.status;
+    if (body.address !== undefined) updateData.address = body.address;
+    if (body.emergencyContact !== undefined)
+      updateData.emergencyContact = body.emergencyContact;
+
+    // Update using the existing user's _id
     let result;
     try {
       result = await collection.findOneAndUpdate(
-        { _id: new ObjectId(id) },
+        { _id: existingUser._id },
         { $set: updateData },
         { returnDocument: "after" },
       );
-    } catch {
-      result = await collection.findOneAndUpdate(
-        { id },
-        { $set: updateData },
-        { returnDocument: "after" },
+    } catch (e) {
+      return NextResponse.json(
+        { success: false, message: "Failed to update employee" },
+        { status: 500 },
       );
     }
 
@@ -144,11 +168,14 @@ export async function PATCH(
       );
     }
 
+    // Remove MongoDB internal fields
+    const { _id: newId, ...userData } = result;
+
     return NextResponse.json({
       success: true,
       data: {
-        id: result._id.toString(),
-        ...result,
+        id: newId.toString(),
+        ...userData,
       },
     });
   } catch (error) {
@@ -180,9 +207,13 @@ export async function DELETE(
 
     let result;
     try {
-      result = await collection.deleteOne({ _id: new ObjectId(id) });
+      result = await collection.deleteOne({ _id: id as any });
     } catch {
-      result = await collection.deleteOne({ id });
+      try {
+        result = await collection.deleteOne({ _id: new ObjectId(id) });
+      } catch {
+        result = await collection.deleteOne({ email: id });
+      }
     }
 
     if (result.deletedCount === 0) {

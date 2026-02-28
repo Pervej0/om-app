@@ -129,7 +129,7 @@ export default function EmployeesPage() {
     {
       title: "Name",
       key: "name",
-      render: (_, record: any) => (
+      render: (_: Record<string, unknown>, record: any) => (
         <div className="flex items-center gap-2">
           <div className="w-9 h-9 flex items-center justify-center rounded-full bg-blue-100 text-blue-600 font-semibold">
             {record.firstName?.charAt(0)}
