@@ -1,33 +1,67 @@
 "use client";
 
-import { Card, Row, Col, Statistic, List, Avatar } from "antd";
+import { useState, useEffect } from "react";
+import { Card, Row, Col, Statistic, List, Avatar, Spin } from "antd";
 import {
   TeamOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
 } from "@ant-design/icons";
+import employeeService from "@/features/employee/employee.service";
+
+interface EmployeeStats {
+  totalEmployees: number;
+  activeEmployees: number;
+  inactiveEmployees: number;
+  onLeaveEmployees: number;
+}
 
 export default function HomePage() {
-  const stats = [
+  const [stats, setStats] = useState<EmployeeStats | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const data = await employeeService.getStats();
+        setStats(data);
+      } catch (error) {
+        console.error("Error fetching stats:", error);
+        // Use default values if API fails
+        setStats({
+          totalEmployees: 0,
+          activeEmployees: 0,
+          inactiveEmployees: 0,
+          onLeaveEmployees: 0,
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStats();
+  }, []);
+
+  const statCards = [
     {
       title: "Total Employees",
-      value: 150,
+      value: stats?.totalEmployees || 0,
       icon: <TeamOutlined style={{ fontSize: 24, color: "#1890ff" }} />,
     },
     {
-      title: "Present Today",
-      value: 142,
+      title: "Active Employees",
+      value: stats?.activeEmployees || 0,
       icon: <CheckCircleOutlined style={{ fontSize: 24, color: "#52c41a" }} />,
     },
     {
       title: "On Leave",
-      value: 8,
+      value: stats?.onLeaveEmployees || 0,
       icon: <ClockCircleOutlined style={{ fontSize: 24, color: "#faad14" }} />,
     },
     {
-      title: "Absent",
-      value: 2,
+      title: "Inactive",
+      value: stats?.inactiveEmployees || 0,
       icon: <CloseCircleOutlined style={{ fontSize: 24, color: "#ff4d4f" }} />,
     },
   ];
@@ -59,6 +93,21 @@ export default function HomePage() {
     },
   ];
 
+  if (loading) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          minHeight: "400px",
+        }}
+      >
+        <Spin size="large" />
+      </div>
+    );
+  }
+
   return (
     <div>
       <h1 style={{ fontSize: 24, fontWeight: "bold", marginBottom: 24 }}>
@@ -66,7 +115,7 @@ export default function HomePage() {
       </h1>
 
       <Row gutter={[16, 16]}>
-        {stats.map((stat, index) => (
+        {statCards.map((stat, index) => (
           <Col xs={24} sm={12} lg={6} key={index}>
             <Card>
               <div
