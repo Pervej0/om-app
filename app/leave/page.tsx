@@ -7,6 +7,10 @@ import {
   Button,
   Tag,
   Modal,
+  Form,
+  Input,
+  Select,
+  DatePicker,
   message,
   Space,
   Row,
@@ -18,21 +22,25 @@ import {
   CheckOutlined,
   CloseOutlined,
   EyeOutlined,
-  SearchOutlined,
   DeleteOutlined,
+  PlusOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import leaveService from "@/features/leave/leave.service";
 import { Leave, LeaveStatus, LeaveType } from "@/features/leave/leave.types";
 import { useAuth } from "@/hooks/useAuth";
 
-export default function LeaveRequestsPage() {
+const { TextArea } = Input;
+
+export default function MyLeavePage() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === "superadmin";
   const [leaves, setLeaves] = useState<Leave[]>([]);
   const [loading, setLoading] = useState(true);
+  const [modalVisible, setModalVisible] = useState(false);
   const [viewModalVisible, setViewModalVisible] = useState(false);
   const [viewingLeave, setViewingLeave] = useState<Leave | null>(null);
+  const [form] = Form.useForm();
   const [stats, setStats] = useState({
     total: 0,
     pending: 0,
@@ -44,8 +52,7 @@ export default function LeaveRequestsPage() {
 
   useEffect(() => {
     fetchLeaves();
-    fetchStats();
-  }, [searchText, statusFilter]);
+  }, [user?.id, searchText, statusFilter]);
 
   const fetchLeaves = async () => {
     try {
@@ -55,21 +62,27 @@ export default function LeaveRequestsPage() {
       if (statusFilter) filters.status = statusFilter;
 
       const data = await leaveService.getAll(filters, 1, 100);
-      setLeaves(data.data);
+
+      // Filter by current user ID only
+      const userLeaves = data.data.filter(
+        (leave: Leave) => leave.employeeId === user?.id,
+      );
+      setLeaves(userLeaves);
+
+      // Calculate stats for current user only
+      setStats({
+        total: userLeaves.length,
+        pending: userLeaves.filter((l: Leave) => l.status === "pending").length,
+        approved: userLeaves.filter((l: Leave) => l.status === "approved")
+          .length,
+        rejected: userLeaves.filter((l: Leave) => l.status === "rejected")
+          .length,
+      });
     } catch (error) {
       console.error("Error fetching leaves:", error);
       message.error("Failed to fetch leave requests");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchStats = async () => {
-    try {
-      const data = await leaveService.getStats();
-      setStats(data);
-    } catch (error) {
-      console.error("Error fetching stats:", error);
     }
   };
 
@@ -114,17 +127,43 @@ export default function LeaveRequestsPage() {
     }
   };
 
+  const handleSubmit = async (values: any) => {
+    try {
+      const leaveData = {
+        employeeId: user?.id || "",
+        employeeName: user?.name || "Current User",
+        leaveType: values.leaveType,
+        startDate: values.dates[0].format("YYYY-MM-DD"),
+        endDate: values.dates[1].format("YYYY-MM-DD"),
+        reason: values.reason,
+      };
+
+      await leaveService.create(leaveData);
+      message.success("Leave request submitted successfully");
+
+      setModalVisible(false);
+      form.resetFields();
+      fetchLeaves();
+    } catch (error) {
+      console.error("Error creating leave:", error);
+      message.error("Failed to submit leave request");
+    }
+  };
+
   const handleView = (leave: Leave) => {
     setViewingLeave(leave);
     setViewModalVisible(true);
   };
 
   const handleStatusChange = async (id: string, status: LeaveStatus) => {
+    if (!isSuperAdmin) {
+      message.warning("Only superadmin can approve/reject leave requests");
+      return;
+    }
     try {
       await leaveService.update(id, { status });
       message.success(`Leave request ${status} successfully`);
       fetchLeaves();
-      fetchStats();
     } catch (error) {
       console.error("Error updating leave status:", error);
       message.error("Failed to update leave status");
@@ -139,7 +178,6 @@ export default function LeaveRequestsPage() {
           await leaveService.delete(id);
           message.success("Leave request deleted successfully");
           fetchLeaves();
-          fetchStats();
         } catch (error) {
           console.error("Error deleting leave:", error);
           message.error("Failed to delete leave request");
@@ -149,11 +187,6 @@ export default function LeaveRequestsPage() {
   };
 
   const columns = [
-    {
-      title: "Employee",
-      dataIndex: "employeeName",
-      key: "employeeName",
-    },
     {
       title: "Type",
       dataIndex: "leaveType",
@@ -178,6 +211,12 @@ export default function LeaveRequestsPage() {
       key: "days",
     },
     {
+      title: "Reason",
+      dataIndex: "reason",
+      key: "reason",
+      ellipsis: true,
+    },
+    {
       title: "Status",
       dataIndex: "status",
       key: "status",
@@ -198,8 +237,7 @@ export default function LeaveRequestsPage() {
           >
             View
           </Button>
-
-          {record.status === "pending" && (
+          {isSuperAdmin && record.status === "pending" && (
             <>
               <Button
                 type="link"
@@ -221,7 +259,6 @@ export default function LeaveRequestsPage() {
               </Button>
             </>
           )}
-
           {isSuperAdmin && (
             <Button
               type="link"
@@ -241,13 +278,8 @@ export default function LeaveRequestsPage() {
   return (
     <div>
       <h1 style={{ fontSize: 24, fontWeight: "bold", marginBottom: 24 }}>
-        Leave Requests Management
+        My Leave Requests
       </h1>
-
-      <p style={{ marginBottom: 24, color: "#666" }}>
-        View and manage all employee leave requests. Approve or reject pending
-        requests.
-      </p>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={6}>
@@ -284,21 +316,42 @@ export default function LeaveRequestsPage() {
         </Col>
       </Row>
 
-      <Card title="All Leave Requests">
+      <Card
+        title="My Leave History"
+        extra={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              form.resetFields();
+              setModalVisible(true);
+            }}
+          >
+            Request Leave
+          </Button>
+        }
+      >
         <div style={{ marginBottom: 16, display: "flex", gap: 16 }}>
-          <Spin tip="Loading..." spinning={loading}>
-            <div />
-          </Spin>
           <input
-            placeholder="Search by employee name"
+            placeholder="Search by reason"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            style={{ width: 300, padding: "4px 11px" }}
+            style={{
+              width: 250,
+              padding: "4px 11px",
+              borderRadius: 6,
+              border: "1px solid #d9d9d9",
+            }}
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            style={{ width: 150, padding: "4px 11px" }}
+            style={{
+              width: 150,
+              padding: "4px 11px",
+              borderRadius: 6,
+              border: "1px solid #d9d9d9",
+            }}
           >
             <option value="">All Status</option>
             <option value="pending">Pending</option>
@@ -311,6 +364,11 @@ export default function LeaveRequestsPage() {
           <div style={{ textAlign: "center", padding: 50 }}>
             <Spin size="large" />
           </div>
+        ) : leaves.length === 0 ? (
+          <div style={{ textAlign: "center", padding: 50, color: "#999" }}>
+            <p>No leave requests found.</p>
+            <p>Click &quot;Request Leave&quot; to submit your first request.</p>
+          </div>
         ) : (
           <Table
             dataSource={leaves}
@@ -321,6 +379,71 @@ export default function LeaveRequestsPage() {
         )}
       </Card>
 
+      {/* Request Leave Modal */}
+      <Modal
+        title="Request Leave"
+        open={modalVisible}
+        onCancel={() => {
+          setModalVisible(false);
+          form.resetFields();
+        }}
+        footer={null}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSubmit}
+          initialValues={{
+            leaveType: "annual",
+          }}
+        >
+          <Form.Item
+            name="leaveType"
+            label="Leave Type"
+            rules={[{ required: true, message: "Please select leave type" }]}
+          >
+            <Select>
+              <Select.Option value="annual">Annual Leave</Select.Option>
+              <Select.Option value="sick">Sick Leave</Select.Option>
+              <Select.Option value="personal">Personal Leave</Select.Option>
+              <Select.Option value="other">Other</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            name="dates"
+            label="Date Range"
+            rules={[{ required: true, message: "Please select date range" }]}
+          >
+            <DatePicker.RangePicker style={{ width: "100%" }} />
+          </Form.Item>
+
+          <Form.Item
+            name="reason"
+            label="Reason"
+            rules={[{ required: true, message: "Please enter reason" }]}
+          >
+            <TextArea rows={4} />
+          </Form.Item>
+
+          <Form.Item>
+            <Space>
+              <Button type="primary" htmlType="submit">
+                Submit
+              </Button>
+              <Button
+                onClick={() => {
+                  setModalVisible(false);
+                  form.resetFields();
+                }}
+              >
+                Cancel
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+
       {/* View Details Modal */}
       <Modal
         title="Leave Request Details"
@@ -330,7 +453,7 @@ export default function LeaveRequestsPage() {
           setViewingLeave(null);
         }}
         footer={
-          viewingLeave?.status === "pending"
+          viewingLeave?.status === "pending" && isSuperAdmin
             ? [
                 <Button
                   key="close"
@@ -390,13 +513,16 @@ export default function LeaveRequestsPage() {
             <Row gutter={[16, 16]}>
               <Col span={12}>
                 <p>
-                  <strong>Employee:</strong> {viewingLeave.employeeName}
+                  <strong>Type:</strong>{" "}
+                  {getLeaveTypeLabel(viewingLeave.leaveType)}
                 </p>
               </Col>
               <Col span={12}>
                 <p>
-                  <strong>Type:</strong>{" "}
-                  {getLeaveTypeLabel(viewingLeave.leaveType)}
+                  <strong>Status:</strong>{" "}
+                  <Tag color={getStatusColor(viewingLeave.status)}>
+                    {getStatusLabel(viewingLeave.status)}
+                  </Tag>
                 </p>
               </Col>
               <Col span={12}>
@@ -414,14 +540,6 @@ export default function LeaveRequestsPage() {
               <Col span={12}>
                 <p>
                   <strong>Days:</strong> {viewingLeave.days}
-                </p>
-              </Col>
-              <Col span={12}>
-                <p>
-                  <strong>Status:</strong>{" "}
-                  <Tag color={getStatusColor(viewingLeave.status)}>
-                    {getStatusLabel(viewingLeave.status)}
-                  </Tag>
                 </p>
               </Col>
               <Col span={24}>

@@ -231,9 +231,9 @@ export default function EmployeesPage() {
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Employees</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Colleagues</h1>
         <Button type="primary" icon={<PlusOutlined />}>
-          Add Employee
+          Add
         </Button>
       </div>
 
@@ -241,7 +241,7 @@ export default function EmployeesPage() {
       <div className="bg-white p-4 rounded-lg shadow mb-6">
         <Space wrap size="middle">
           <Input
-            placeholder="Search employees..."
+            placeholder="Search colleagues..."
             prefix={<SearchOutlined />}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}

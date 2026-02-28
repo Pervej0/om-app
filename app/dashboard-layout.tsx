@@ -36,7 +36,7 @@ export default function DashboardLayout({
     {
       key: "/employees",
       icon: <TeamOutlined />,
-      label: "Employees",
+      label: "My Colleagues",
     },
     {
       key: "/attendance",

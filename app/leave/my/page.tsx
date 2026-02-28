@@ -42,17 +42,20 @@ export default function MyLeavePage() {
 
   useEffect(() => {
     fetchLeaves();
-  }, []);
+  }, [user?.id]);
 
   const fetchLeaves = async () => {
     try {
       setLoading(true);
       const data = await leaveService.getAll({}, 1, 100);
-      // Filter by current user (in real app, filter by userId)
-      setLeaves(data.data);
 
-      // Calculate stats for current user
-      const userLeaves = data.data;
+      // Filter by current user ID
+      const userLeaves = data.data.filter(
+        (leave: Leave) => leave.employeeId === user?.id,
+      );
+      setLeaves(userLeaves);
+
+      // Calculate stats for current user only
       setStats({
         total: userLeaves.length,
         pending: userLeaves.filter((l: Leave) => l.status === "pending").length,
@@ -113,7 +116,7 @@ export default function MyLeavePage() {
   const handleSubmit = async (values: any) => {
     try {
       const leaveData = {
-        employeeId: user?.id || "current-user-id",
+        employeeId: user?.id || "",
         employeeName: user?.name || "Current User",
         leaveType: values.leaveType,
         startDate: values.dates[0].format("YYYY-MM-DD"),
@@ -177,6 +180,7 @@ export default function MyLeavePage() {
       title: "Reason",
       dataIndex: "reason",
       key: "reason",
+      ellipsis: true,
     },
     {
       title: "Status",
@@ -249,7 +253,7 @@ export default function MyLeavePage() {
       </Row>
 
       <Card
-        title="Leave History"
+        title="My Leave History"
         extra={
           <Button
             type="primary"
@@ -266,6 +270,11 @@ export default function MyLeavePage() {
         {loading ? (
           <div style={{ textAlign: "center", padding: 50 }}>
             <Spin size="large" />
+          </div>
+        ) : leaves.length === 0 ? (
+          <div style={{ textAlign: "center", padding: 50, color: "#999" }}>
+            <p>No leave requests found.</p>
+            <p>Click &quot;Request Leave&quot; to submit your first request.</p>
           </div>
         ) : (
           <Table

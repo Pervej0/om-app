@@ -18,17 +18,18 @@ export default function Header() {
   const userRole = user?.role || "employee";
 
   return (
-    <header className="bg-white border-b border-gray-200">
+    <header className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-b border-white/10 shadow-lg">
       <div className="flex items-center justify-between px-6 py-4">
+        {/* Search */}
         <div className="flex items-center">
           <div className="relative">
             <input
               type="text"
               placeholder="Search..."
-              className="w-64 px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-64 px-4 py-2.5 pl-10 bg-white/10 border border-white/20 rounded-xl text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent backdrop-blur-sm"
             />
             <svg
-              className="w-5 h-5 text-gray-400 absolute left-3 top-2.5"
+              className="w-5 h-5 text-white/50 absolute left-3 top-2.5"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -43,8 +44,10 @@ export default function Header() {
           </div>
         </div>
 
+        {/* Right side */}
         <div className="flex items-center gap-4">
-          <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg">
+          {/* Notification */}
+          <button className="p-2.5 text-white/70 hover:text-white hover:bg-white/10 rounded-xl transition-all">
             <svg
               className="w-5 h-5"
               fill="none"
@@ -60,12 +63,13 @@ export default function Header() {
             </svg>
           </button>
 
+          {/* User Dropdown */}
           <div className="relative">
             <button
               onClick={() => setShowDropdown(!showDropdown)}
-              className="flex items-center gap-3"
+              className="flex items-center gap-3 p-2 rounded-xl hover:bg-white/10 transition-all"
             >
-              <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-semibold">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white font-semibold shadow-lg">
                 {userName
                   .split(" ")
                   .map((n) => n[0])
@@ -74,11 +78,11 @@ export default function Header() {
                   .slice(0, 2)}
               </div>
               <div className="text-left hidden md:block">
-                <p className="text-sm font-medium text-gray-900">{userName}</p>
-                <p className="text-xs text-gray-500">{userRole}</p>
+                <p className="text-sm font-medium text-white">{userName}</p>
+                <p className="text-xs text-white/60 capitalize">{userRole}</p>
               </div>
               <svg
-                className="w-4 h-4 text-gray-500"
+                className="w-4 h-4 text-white/70"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -93,16 +97,20 @@ export default function Header() {
             </button>
 
             {showDropdown && (
-              <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-50">
+              <div className="absolute right-0 mt-2 w-56 bg-slate-900/95 backdrop-blur-xl rounded-xl shadow-2xl border border-white/10 py-2 z-50 overflow-hidden">
+                <div className="px-4 py-3 border-b border-white/10">
+                  <p className="text-sm font-medium text-white">{userName}</p>
+                  <p className="text-xs text-white/60">{user?.email}</p>
+                </div>
                 <a
                   href="/settings"
-                  className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                  className="block px-4 py-2.5 text-sm text-white/80 hover:bg-white/10 hover:text-white transition-all"
                 >
                   Settings
                 </a>
                 <button
                   onClick={handleLogout}
-                  className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-100"
+                  className="block w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-white/10 hover:text-red-300 transition-all"
                 >
                   Sign out
                 </button>
