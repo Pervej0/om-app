@@ -1,26 +1,43 @@
 "use client";
 
 import { useState } from "react";
+import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import useAuth from "@/hooks/useAuth";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setIsLoading(true);
 
     try {
-      await login({ email, password });
-      router.push("/");
+      const result = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        setError("Invalid email or password");
+      } else {
+        router.push("/");
+        router.refresh();
+      }
     } catch {
-      setError("Invalid email or password");
+      setError("An error occurred. Please try again.");
+    } finally {
+      setIsLoading(false);
     }
+  };
+
+  const handleRegister = async () => {
+    router.push("/register");
   };
 
   return (
@@ -86,9 +103,12 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-6 text-center">
-          <p className="text-sm text-gray-600">
-            Demo credentials: admin@example.com / password
-          </p>
+          <button
+            onClick={handleRegister}
+            className="text-sm text-blue-600 hover:text-blue-900"
+          >
+            Don't have an account? Register
+          </button>
         </div>
       </div>
     </div>

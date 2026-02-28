@@ -1,58 +1,72 @@
-import { AuthTokens, User } from "@/types/global.types";
+import { NextAuthOptions } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { compare } from "bcryptjs";
 
-const ACCESS_TOKEN_KEY = "accessToken";
-const REFRESH_TOKEN_KEY = "refreshToken";
-const USER_KEY = "user";
-
-export const auth = {
-  setTokens(tokens: AuthTokens): void {
-    if (typeof window !== "undefined") {
-      localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
-      localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
-    }
+export const authOptions: NextAuthOptions = {
+  session: {
+    strategy: "jwt",
   },
-
-  getAccessToken(): string | null {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem(ACCESS_TOKEN_KEY);
-    }
-    return null;
+  pages: {
+    signIn: "/login",
   },
+  providers: [
+    CredentialsProvider({
+      name: "Credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) {
+          return null;
+        }
 
-  getRefreshToken(): string | null {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem(REFRESH_TOKEN_KEY);
-    }
-    return null;
-  },
+        // Dynamic import to prevent client-side bundling
+        const clientPromise = (await import("@/lib/mongodb")).default;
+        const client = await clientPromise;
+        const db = client.db(process.env.MONGODB_DB);
 
-  setUser(user: User): void {
-    if (typeof window !== "undefined") {
-      localStorage.setItem(USER_KEY, JSON.stringify(user));
-    }
-  },
+        const user = await db.collection("users").findOne({
+          email: credentials.email,
+        });
 
-  getUser(): User | null {
-    if (typeof window !== "undefined") {
-      const userStr = localStorage.getItem(USER_KEY);
-      if (userStr) {
-        return JSON.parse(userStr);
+        if (!user) {
+          return null;
+        }
+
+        const isPasswordValid = await compare(
+          credentials.password,
+          user.password,
+        );
+
+        if (!isPasswordValid) {
+          return null;
+        }
+
+        return {
+          id: user._id.toString(),
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        };
+      },
+    }),
+  ],
+  callbacks: {
+    async session({ session, token }) {
+      if (session.user) {
+        session.user.id = token.sub as string;
+        (session.user as any).role = token.role;
       }
-    }
-    return null;
-  },
-
-  clearAuth(): void {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(ACCESS_TOKEN_KEY);
-      localStorage.removeItem(REFRESH_TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
-    }
-  },
-
-  isAuthenticated(): boolean {
-    return !!this.getAccessToken();
+      return session;
+    },
+    async jwt({ token, user }) {
+      if (user) {
+        token.role = (user as any).role;
+      }
+      return token;
+    },
   },
 };
 
-export default auth;
+export default authOptions;

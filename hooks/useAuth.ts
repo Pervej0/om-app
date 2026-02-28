@@ -1,90 +1,33 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
 import {
-  User,
-  AuthState,
-  LoginCredentials,
-  AuthTokens,
-} from "@/types/global.types";
-import auth from "@/lib/auth";
-import axiosInstance from "@/lib/axios";
+  useSession as useNextAuthSession,
+  signIn,
+  signOut,
+} from "next-auth/react";
+import { User } from "@/types/global.types";
 
 export function useAuth() {
-  const [authState, setAuthState] = useState<AuthState>({
-    user: null,
-    isAuthenticated: false,
-    isLoading: true,
-  });
+  const { data: session, status } = useNextAuthSession();
 
-  useEffect(() => {
-    const initializeAuth = () => {
-      const user = auth.getUser();
-      const isAuthenticated = auth.isAuthenticated();
-
-      setAuthState({
-        user,
-        isAuthenticated,
-        isLoading: false,
-      });
-    };
-
-    initializeAuth();
-  }, []);
-
-  const login = useCallback(
-    async (credentials: LoginCredentials): Promise<void> => {
-      setAuthState((prev) => ({ ...prev, isLoading: true }));
-
-      try {
-        const response = await axiosInstance.post<{
-          user: User;
-          tokens: AuthTokens;
-        }>("/auth/login", credentials);
-
-        const { user, tokens } = response.data;
-
-        auth.setTokens(tokens);
-        auth.setUser(user);
-
-        setAuthState({
-          user,
-          isAuthenticated: true,
-          isLoading: false,
-        });
-      } catch (error) {
-        setAuthState((prev) => ({ ...prev, isLoading: false }));
-        throw error;
+  const user: User | null = session?.user
+    ? {
+        id: (session.user as any).id || "",
+        email: session.user.email || "",
+        name: session.user.name || "",
+        role: (session.user as any).role || "employee",
+        avatar: session.user.image || undefined,
+        createdAt: "",
+        updatedAt: "",
       }
-    },
-    [],
-  );
-
-  const logout = useCallback(async (): Promise<void> => {
-    try {
-      await axiosInstance.post("/auth/logout");
-    } catch {
-      // Continue with logout even if API call fails
-    } finally {
-      auth.clearAuth();
-      setAuthState({
-        user: null,
-        isAuthenticated: false,
-        isLoading: false,
-      });
-    }
-  }, []);
-
-  const updateUser = useCallback((user: User): void => {
-    auth.setUser(user);
-    setAuthState((prev) => ({ ...prev, user }));
-  }, []);
+    : null;
 
   return {
-    ...authState,
-    login,
-    logout,
-    updateUser,
+    user,
+    isAuthenticated: !!session,
+    isLoading: status === "loading",
+    login: () => signIn(),
+    logout: () => signOut(),
   };
 }
 

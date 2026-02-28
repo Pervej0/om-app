@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import useAuth from "@/hooks/useAuth";
+import { useAuth } from "@/hooks/useAuth";
 import { useRouter } from "next/navigation";
 
 export default function Header() {
@@ -13,6 +13,9 @@ export default function Header() {
     await logout();
     router.push("/login");
   };
+
+  const userName = user?.name || "User";
+  const userRole = user?.role || "employee";
 
   return (
     <header className="bg-white border-b border-gray-200">
@@ -63,16 +66,16 @@ export default function Header() {
               className="flex items-center gap-3"
             >
               <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-semibold">
-                {user?.name
-                  ?.split(" ")
+                {userName
+                  .split(" ")
                   .map((n) => n[0])
-                  .join("") || "AD"}
+                  .join("")
+                  .toUpperCase()
+                  .slice(0, 2)}
               </div>
               <div className="text-left hidden md:block">
-                <p className="text-sm font-medium text-gray-900">
-                  {user?.name || "Admin User"}
-                </p>
-                <p className="text-xs text-gray-500">{user?.role || "admin"}</p>
+                <p className="text-sm font-medium text-gray-900">{userName}</p>
+                <p className="text-xs text-gray-500">{userRole}</p>
               </div>
               <svg
                 className="w-4 h-4 text-gray-500"
