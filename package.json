@@ -9,8 +9,11 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@ant-design/cssinjs": "^2.1.0",
+    "@ant-design/icons": "^6.1.0",
     "@auth/mongodb-adapter": "^3.11.1",
     "@types/bcryptjs": "^2.4.6",
+    "antd": "^6.3.1",
     "axios": "^1.7.9",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",

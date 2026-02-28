@@ -1,116 +1,92 @@
 "use client";
 
 import { useState } from "react";
+import { Form, Input, Button, Card, message, Typography } from "antd";
+import { UserOutlined, LockOutlined } from "@ant-design/icons";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
+const { Title, Text } = Typography;
+
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setIsLoading(true);
-
+  const onFinish = async (values: { email: string; password: string }) => {
+    setLoading(true);
     try {
       const result = await signIn("credentials", {
-        email,
-        password,
-        redirect: false,
+        email: values.email,
+        password: values.password,
+        redirect: true,
+        callbackUrl: "/",
       });
 
-      if (result?.error) {
-        setError("Invalid email or password");
-      } else {
-        router.push("/");
-        router.refresh();
+      // If redirect is false, manually redirect
+      if (result && !result.ok) {
+        message.error("Invalid email or password");
       }
-    } catch {
-      setError("An error occurred. Please try again.");
+    } catch (error) {
+      console.error("Login error:", error);
+      message.error("An error occurred. Please try again.");
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
-  const handleRegister = async () => {
-    router.push("/register");
-  };
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900">
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "#f0f2f5",
+      }}
+    >
+      <Card style={{ width: 400, boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }}>
+        <div style={{ textAlign: "center", marginBottom: 24 }}>
+          <Title level={2} style={{ marginBottom: 8 }}>
             Office Management
-          </h1>
-          <p className="text-gray-600 mt-2">Sign in to your account</p>
+          </Title>
+          <Text type="secondary">Sign in to your account</Text>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {error && (
-            <div className="bg-red-50 text-red-600 p-3 rounded-md text-sm">
-              {error}
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-gray-700"
-            >
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-gray-700"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        <Form name="login" onFinish={onFinish} layout="vertical" size="large">
+          <Form.Item
+            name="email"
+            rules={[{ required: true, message: "Please input your email!" }]}
           >
-            {isLoading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
+            <Input prefix={<UserOutlined />} placeholder="Email" />
+          </Form.Item>
 
-        <div className="mt-6 text-center">
-          <button
-            onClick={handleRegister}
-            className="text-sm text-blue-600 hover:text-blue-900"
+          <Form.Item
+            name="password"
+            rules={[{ required: true, message: "Please input your password!" }]}
           >
-            Don't have an account? Register
-          </button>
+            <Input.Password prefix={<LockOutlined />} placeholder="Password" />
+          </Form.Item>
+
+          <Form.Item>
+            <Button type="primary" htmlType="submit" loading={loading} block>
+              Sign in
+            </Button>
+          </Form.Item>
+        </Form>
+
+        <div style={{ textAlign: "center" }}>
+          <Text>
+            Don't have an account?{" "}
+            <Button
+              type="link"
+              onClick={() => router.push("/register")}
+              style={{ padding: 0 }}
+            >
+              Register
+            </Button>
+          </Text>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
