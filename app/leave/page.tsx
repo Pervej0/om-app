@@ -1,156 +1,434 @@
-export default function LeavePage() {
-  const leaveRequests = [
-    {
-      id: "1",
-      employee: "Alice Kim",
-      type: "Sick Leave",
-      startDate: "2024-01-15",
-      endDate: "2024-01-17",
-      days: 3,
-      status: "Approved",
-    },
-    {
-      id: "2",
-      employee: "Mike Johnson",
-      type: "Annual Leave",
-      startDate: "2024-01-20",
-      endDate: "2024-01-25",
-      days: 6,
-      status: "Pending",
-    },
-    {
-      id: "3",
-      employee: "Emily Brown",
-      type: "Personal Leave",
-      startDate: "2024-01-18",
-      endDate: "2024-01-18",
-      days: 1,
-      status: "Rejected",
-    },
-    {
-      id: "4",
-      employee: "John Doe",
-      type: "Annual Leave",
-      startDate: "2024-02-01",
-      endDate: "2024-02-05",
-      days: 5,
-      status: "Pending",
-    },
-  ];
+"use client";
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Approved":
-        return "bg-green-100 text-green-800";
-      case "Pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "Rejected":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
+import { useState, useEffect } from "react";
+import {
+  Card,
+  Table,
+  Button,
+  Tag,
+  Modal,
+  message,
+  Space,
+  Row,
+  Col,
+  Statistic,
+  Spin,
+} from "antd";
+import {
+  CheckOutlined,
+  CloseOutlined,
+  EyeOutlined,
+  SearchOutlined,
+  DeleteOutlined,
+} from "@ant-design/icons";
+import dayjs from "dayjs";
+import leaveService from "@/features/leave/leave.service";
+import { Leave, LeaveStatus, LeaveType } from "@/features/leave/leave.types";
+
+export default function LeaveRequestsPage() {
+  const [leaves, setLeaves] = useState<Leave[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewModalVisible, setViewModalVisible] = useState(false);
+  const [viewingLeave, setViewingLeave] = useState<Leave | null>(null);
+  const [stats, setStats] = useState({
+    total: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+  });
+  const [searchText, setSearchText] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("");
+
+  useEffect(() => {
+    fetchLeaves();
+    fetchStats();
+  }, [searchText, statusFilter]);
+
+  const fetchLeaves = async () => {
+    try {
+      setLoading(true);
+      const filters: any = {};
+      if (searchText) filters.search = searchText;
+      if (statusFilter) filters.status = statusFilter;
+
+      const data = await leaveService.getAll(filters, 1, 100);
+      setLeaves(data.data);
+    } catch (error) {
+      console.error("Error fetching leaves:", error);
+      message.error("Failed to fetch leave requests");
+    } finally {
+      setLoading(false);
     }
   };
 
+  const fetchStats = async () => {
+    try {
+      const data = await leaveService.getStats();
+      setStats(data);
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "approved":
+        return "green";
+      case "pending":
+        return "orange";
+      case "rejected":
+        return "red";
+      default:
+        return "default";
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "approved":
+        return "Approved";
+      case "pending":
+        return "Pending";
+      case "rejected":
+        return "Rejected";
+      default:
+        return status;
+    }
+  };
+
+  const getLeaveTypeLabel = (type: string) => {
+    switch (type) {
+      case "annual":
+        return "Annual Leave";
+      case "sick":
+        return "Sick Leave";
+      case "personal":
+        return "Personal Leave";
+      case "other":
+        return "Other";
+      default:
+        return type;
+    }
+  };
+
+  const handleView = (leave: Leave) => {
+    setViewingLeave(leave);
+    setViewModalVisible(true);
+  };
+
+  const handleStatusChange = async (id: string, status: LeaveStatus) => {
+    try {
+      await leaveService.update(id, { status });
+      message.success(`Leave request ${status} successfully`);
+      fetchLeaves();
+      fetchStats();
+    } catch (error) {
+      console.error("Error updating leave status:", error);
+      message.error("Failed to update leave status");
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    Modal.confirm({
+      title: "Are you sure you want to delete this leave request?",
+      onOk: async () => {
+        try {
+          await leaveService.delete(id);
+          message.success("Leave request deleted successfully");
+          fetchLeaves();
+          fetchStats();
+        } catch (error) {
+          console.error("Error deleting leave:", error);
+          message.error("Failed to delete leave request");
+        }
+      },
+    });
+  };
+
+  const columns = [
+    {
+      title: "Employee",
+      dataIndex: "employeeName",
+      key: "employeeName",
+    },
+    {
+      title: "Type",
+      dataIndex: "leaveType",
+      key: "leaveType",
+      render: (type: LeaveType) => getLeaveTypeLabel(type),
+    },
+    {
+      title: "Start Date",
+      dataIndex: "startDate",
+      key: "startDate",
+      render: (date: string) => dayjs(date).format("YYYY-MM-DD"),
+    },
+    {
+      title: "End Date",
+      dataIndex: "endDate",
+      key: "endDate",
+      render: (date: string) => dayjs(date).format("YYYY-MM-DD"),
+    },
+    {
+      title: "Days",
+      dataIndex: "days",
+      key: "days",
+    },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (status: LeaveStatus) => (
+        <Tag color={getStatusColor(status)}>{getStatusLabel(status)}</Tag>
+      ),
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      render: (_: any, record: Leave) => (
+        <Space>
+          <Button
+            type="link"
+            icon={<EyeOutlined />}
+            onClick={() => handleView(record)}
+            size="small"
+          >
+            View
+          </Button>
+
+          {record.status === "pending" && (
+            <>
+              <Button
+                type="link"
+                icon={<CheckOutlined />}
+                onClick={() => handleStatusChange(record._id, "approved")}
+                style={{ color: "#52c41a" }}
+                size="small"
+              >
+                Approve
+              </Button>
+              <Button
+                type="link"
+                danger
+                icon={<CloseOutlined />}
+                onClick={() => handleStatusChange(record._id, "rejected")}
+                size="small"
+              >
+                Reject
+              </Button>
+            </>
+          )}
+
+          <Button
+            type="link"
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => handleDelete(record._id)}
+            size="small"
+          >
+            Delete
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Leave Management</h1>
-        <button className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
-          Request Leave
-        </button>
-      </div>
+      <h1 style={{ fontSize: 24, fontWeight: "bold", marginBottom: 24 }}>
+        Leave Requests Management
+      </h1>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-sm text-gray-500">Total Leave Days</p>
-          <p className="text-2xl font-bold text-gray-900">20</p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-sm text-gray-500">Used Days</p>
-          <p className="text-2xl font-bold text-blue-600">8</p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-sm text-gray-500">Remaining Days</p>
-          <p className="text-2xl font-bold text-green-600">12</p>
-        </div>
-      </div>
+      <p style={{ marginBottom: 24, color: "#666" }}>
+        View and manage all employee leave requests. Approve or reject pending
+        requests.
+      </p>
 
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-6 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Leave Requests
-          </h2>
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        <Col xs={24} sm={6}>
+          <Card>
+            <Statistic title="Total Requests" value={stats.total} />
+          </Card>
+        </Col>
+        <Col xs={24} sm={6}>
+          <Card>
+            <Statistic
+              title="Pending"
+              value={stats.pending}
+              valueStyle={{ color: "#faad14" }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={6}>
+          <Card>
+            <Statistic
+              title="Approved"
+              value={stats.approved}
+              valueStyle={{ color: "#52c41a" }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={6}>
+          <Card>
+            <Statistic
+              title="Rejected"
+              value={stats.rejected}
+              valueStyle={{ color: "#ff4d4f" }}
+            />
+          </Card>
+        </Col>
+      </Row>
+
+      <Card title="All Leave Requests">
+        <div style={{ marginBottom: 16, display: "flex", gap: 16 }}>
+          <Spin tip="Loading..." spinning={loading}>
+            <div />
+          </Spin>
+          <input
+            placeholder="Search by employee name"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            style={{ width: 300, padding: "4px 11px" }}
+          />
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            style={{ width: 150, padding: "4px 11px" }}
+          >
+            <option value="">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Employee
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Type
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Start Date
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  End Date
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Days
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {leaveRequests.map((request) => (
-                <tr key={request.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    {request.employee}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {request.type}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {request.startDate}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {request.endDate}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {request.days}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span
-                      className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(request.status)}`}
-                    >
-                      {request.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {request.status === "Pending" && (
-                      <div className="flex gap-2">
-                        <button className="text-green-600 hover:text-green-900">
-                          Approve
-                        </button>
-                        <button className="text-red-600 hover:text-red-900">
-                          Reject
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+
+        {loading ? (
+          <div style={{ textAlign: "center", padding: 50 }}>
+            <Spin size="large" />
+          </div>
+        ) : (
+          <Table
+            dataSource={leaves}
+            columns={columns}
+            rowKey="_id"
+            pagination={{ pageSize: 10 }}
+          />
+        )}
+      </Card>
+
+      {/* View Details Modal */}
+      <Modal
+        title="Leave Request Details"
+        open={viewModalVisible}
+        onCancel={() => {
+          setViewModalVisible(false);
+          setViewingLeave(null);
+        }}
+        footer={
+          viewingLeave?.status === "pending"
+            ? [
+                <Button
+                  key="close"
+                  onClick={() => {
+                    setViewModalVisible(false);
+                    setViewingLeave(null);
+                  }}
+                >
+                  Close
+                </Button>,
+                <Button
+                  key="approve"
+                  type="primary"
+                  icon={<CheckOutlined />}
+                  onClick={() => {
+                    if (viewingLeave) {
+                      handleStatusChange(viewingLeave._id, "approved");
+                      setViewModalVisible(false);
+                      setViewingLeave(null);
+                    }
+                  }}
+                  style={{ backgroundColor: "#52c41a" }}
+                >
+                  Approve
+                </Button>,
+                <Button
+                  key="reject"
+                  type="primary"
+                  danger
+                  icon={<CloseOutlined />}
+                  onClick={() => {
+                    if (viewingLeave) {
+                      handleStatusChange(viewingLeave._id, "rejected");
+                      setViewModalVisible(false);
+                      setViewingLeave(null);
+                    }
+                  }}
+                >
+                  Reject
+                </Button>,
+              ]
+            : [
+                <Button
+                  key="close"
+                  onClick={() => {
+                    setViewModalVisible(false);
+                    setViewingLeave(null);
+                  }}
+                >
+                  Close
+                </Button>,
+              ]
+        }
+      >
+        {viewingLeave && (
+          <div>
+            <Row gutter={[16, 16]}>
+              <Col span={12}>
+                <p>
+                  <strong>Employee:</strong> {viewingLeave.employeeName}
+                </p>
+              </Col>
+              <Col span={12}>
+                <p>
+                  <strong>Type:</strong>{" "}
+                  {getLeaveTypeLabel(viewingLeave.leaveType)}
+                </p>
+              </Col>
+              <Col span={12}>
+                <p>
+                  <strong>Start Date:</strong>{" "}
+                  {dayjs(viewingLeave.startDate).format("YYYY-MM-DD")}
+                </p>
+              </Col>
+              <Col span={12}>
+                <p>
+                  <strong>End Date:</strong>{" "}
+                  {dayjs(viewingLeave.endDate).format("YYYY-MM-DD")}
+                </p>
+              </Col>
+              <Col span={12}>
+                <p>
+                  <strong>Days:</strong> {viewingLeave.days}
+                </p>
+              </Col>
+              <Col span={12}>
+                <p>
+                  <strong>Status:</strong>{" "}
+                  <Tag color={getStatusColor(viewingLeave.status)}>
+                    {getStatusLabel(viewingLeave.status)}
+                  </Tag>
+                </p>
+              </Col>
+              <Col span={24}>
+                <p>
+                  <strong>Reason:</strong>
+                </p>
+                <p>{viewingLeave.reason}</p>
+              </Col>
+            </Row>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

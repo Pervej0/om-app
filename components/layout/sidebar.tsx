@@ -2,113 +2,75 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
+import { Menu } from "antd";
+import {
+  DashboardOutlined,
+  TeamOutlined,
+  FieldTimeOutlined,
+  CalendarOutlined,
+  FileTextOutlined,
+  SettingOutlined,
+} from "@ant-design/icons";
 
-const menuItems = [
+const menuItemsBase = [
   {
     label: "Dashboard",
     href: "/",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-        />
-      </svg>
-    ),
+    icon: <DashboardOutlined />,
+    roles: ["superadmin", "admin", "employee"],
   },
   {
     label: "Employees",
     href: "/employees",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M17 20h5v-2a3 3 0 00-1.857M17 20H7m10 0v-2c0-.656-.126-15.356-.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-        />
-      </svg>
-    ),
+    icon: <TeamOutlined />,
+    roles: ["superadmin", "admin"],
   },
   {
     label: "Attendance",
     href: "/attendance",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-        />
-      </svg>
-    ),
+    icon: <FieldTimeOutlined />,
+    roles: ["superadmin", "admin", "employee"],
   },
   {
-    label: "Leave",
+    label: "Leave Requests",
     href: "/leave",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-        />
-      </svg>
-    ),
+    icon: <FileTextOutlined />,
+    roles: ["superadmin", "admin"],
+  },
+  {
+    label: "Leave Management",
+    href: "/leave/my",
+    icon: <CalendarOutlined />,
+    roles: ["superadmin", "admin", "employee"],
   },
   {
     label: "Settings",
     href: "/settings",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-        />
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-        />
-      </svg>
-    ),
+    icon: <SettingOutlined />,
+    roles: ["superadmin", "admin", "employee"],
   },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const { user } = useAuth();
+
+  const userRole = user?.role || "employee";
+
+  // Filter menu items based on role
+  const filteredItems = menuItemsBase.filter((item) =>
+    item.roles.includes(userRole as string),
+  );
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
 
   return (
     <aside className="w-64 bg-white border-r border-gray-200 flex flex-col">
@@ -116,40 +78,31 @@ export default function Sidebar() {
         <h2 className="text-xl font-bold text-blue-600">Office Manager</h2>
       </div>
 
-      <nav className="flex-1 p-4">
-        <ul className="space-y-2">
-          {menuItems.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== "/" && pathname.startsWith(item.href));
-
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className={`flex items-center px-4 py-3 rounded-lg transition-colors ${
-                    isActive
-                      ? "bg-blue-50 text-blue-600"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }`}
-                >
-                  {item.icon}
-                  <span className="ml-3 font-medium">{item.label}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      <nav className="flex-1 p-4 overflow-y-auto">
+        <Menu
+          mode="inline"
+          selectedKeys={[pathname]}
+          style={{ border: "none" }}
+          items={filteredItems.map((item) => ({
+            key: item.href,
+            icon: item.icon,
+            label: <Link href={item.href}>{item.label}</Link>,
+          }))}
+        />
       </nav>
 
       <div className="p-4 border-t border-gray-200">
         <div className="flex items-center">
           <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-semibold">
-            AD
+            {user?.name ? getInitials(user.name) : "AD"}
           </div>
           <div className="ml-3">
-            <p className="text-sm font-medium text-gray-900">Admin User</p>
-            <p className="text-xs text-gray-500">admin@example.com</p>
+            <p className="text-sm font-medium text-gray-900">
+              {user?.name || "User"}
+            </p>
+            <p className="text-xs text-gray-500 capitalize">
+              {user?.role || "employee"}
+            </p>
           </div>
         </div>
       </div>

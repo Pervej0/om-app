@@ -26,7 +26,7 @@ export interface User {
   id: string;
   email: string;
   name: string;
-  role: "admin" | "employee" | "manager";
+  role: "admin" | "employee" | "manager" | "superadmin";
   avatar?: string;
   createdAt: string;
   updatedAt: string;
@@ -63,7 +63,7 @@ export interface AuthTokens {
   refreshToken: string;
 }
 
-export type UserRole = "admin" | "employee" | "manager";
+export type UserRole = "admin" | "employee" | "manager" | "superadmin";
 
 export interface MenuItem {
   id: string;
